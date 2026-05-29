@@ -20,14 +20,24 @@ cp .env.example .env
 ## Usage
 
 ```bash
-# Normal run (uses cache where available)
+# Excel output (default)
 python main.py
+
+# JSON output
+python main.py --output json
+
+# Both Excel and JSON in one run
+python main.py --output both
 
 # Force-refresh all API calls (burns GoComet free tier quota)
 python main.py --refresh
+python main.py --output json --refresh
 ```
 
-Output: `output/Freight_Summary_YYYYMMDD_HHMM.xlsx`
+Output: `output/Freight_Summary_YYYYMMDD_HHMM.xlsx` and/or `.json`
+
+JSON shape: nested `route -> carrier -> auto-filled fields` (raw integers, no manual blank columns).
+`dd_source` field indicates data origin: `contracted`, `std`, or `null`.
 
 ## Project structure
 

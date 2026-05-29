@@ -13,11 +13,18 @@ pip install playwright && playwright install chromium
 # Configure API key
 cp .env.example .env   # then edit .env and set FP_API_KEY
 
-# Generate Freight Summary Excel (uses cache where available)
+# Generate Freight Summary Excel (default)
 python main.py
+
+# Generate JSON output
+python main.py --output json
+
+# Generate both Excel and JSON
+python main.py --output both
 
 # Force-refresh all API calls (burns GoComet free tier quota)
 python main.py --refresh
+python main.py --output json --refresh
 
 # Test D&D scraper in isolation
 python fowarder/dd_scraper/scraper.py CA TH --force
