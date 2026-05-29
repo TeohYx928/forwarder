@@ -39,6 +39,47 @@ Output: `output/Freight_Summary_YYYYMMDD_HHMM.xlsx` and/or `.json`
 JSON shape: nested `route -> carrier -> auto-filled fields` (raw integers, no manual blank columns).
 `dd_source` field indicates data origin: `contracted`, `std`, or `null`.
 
+## Data pipeline
+
+```
+python main.py [--output excel|json|both] [--refresh]
+        |
+        |-- Step 1: FreightPulse API -----------------------> cols AD, AE, Row 1
+        |   freightpulse/client.py                            port congestion,
+        |   GET /port-congestion                              carrier performance,
+        |   GET /carriers                                     freight indices
+        |   GET /disruptions
+        |   GET /freight-rates
+        |
+        |-- Step 2: ShippingRates.org D&D ------------------> cols X-AC (India only)
+        |   shippingrates/client.py                           returns {} for CN/CA/JP/TH
+        |   POST /api/dd/compare                              cache: 7 days
+        |
+        |-- Step 3: ShippingRates.org schedules ------------> cols P-W (fallback)
+        |   shippingrates/client.py                           no data for current routes
+        |   GET /api/vessel-schedule-options                  cache: 24h
+        |
+        |-- Step 4: D&D web scraper (CA/JP routes) ---------> cols X-AC
+        |   dd_scraper/scraper.py                             all carriers blocked (PNG/JS)
+        |   requests + Playwright fallback                    cache: 30 days
+        |
+        |-- Step 5: GoComet public API ---------------------> cols P Q R S T U W
+        |   gocomet/client.py                                 transit, frequency,
+        |   GET /api/v1/ports (UUID lookup)                   transshipment, vessel,
+        |   GET /api/v1/public/vessel-schedules               ETD/ETA day of week
+        |                                                     cache: 30 days (3/month limit)
+        |
+        |-- Step 6: D&D priority resolver ------------------> cols X Y Z AA AB AC
+        |   dd_scraper/scraper.py                             1. dd_contracted.json
+        |   get_dd_for_carrier()                              2. dd_standard.json
+        |                                                     3. scraped (step 4)
+        |                                                     4. blank
+        |
+        +-- Step 7: Generate output
+            excel_gen.py  -> output/Freight_Summary_YYYYMMDD_HHMM.xlsx
+            json_gen.py   -> output/Freight_Summary_YYYYMMDD_HHMM.json
+```
+
 ## Project structure
 
 ```
