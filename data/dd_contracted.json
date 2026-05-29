@@ -1,0 +1,134 @@
+{
+  "CNDLC->THLCH": {
+    "DIMERCO": {
+      "dem_pol": 7,
+      "det_pol": null,
+      "comb_pol": null,
+      "dem_pod": 7,
+      "det_pod": 7,
+      "comb_pod": null,
+      "vessel_carrier": "OOCL"
+    },
+    "KWE": {
+      "dem_pol": null,
+      "det_pol": 7,
+      "comb_pol": null,
+      "dem_pod": null,
+      "det_pod": null,
+      "comb_pod": 14,
+      "vessel_carrier": "COSCO / CNC"
+    },
+    "MAERSK": {
+      "dem_pol": null,
+      "det_pol": null,
+      "comb_pol": 9,
+      "dem_pod": null,
+      "det_pod": null,
+      "comb_pod": 14,
+      "vessel_carrier": "MAERSK LINE"
+    },
+    "NNR GLOBAL LOGISTICS": {
+      "dem_pol": null,
+      "det_pol": null,
+      "comb_pol": null,
+      "dem_pod": null,
+      "det_pod": null,
+      "comb_pod": 14,
+      "vessel_carrier": "OOCL"
+    },
+    "SITC CONTAINER LINES": {
+      "dem_pol": 3,
+      "det_pol": 7,
+      "comb_pol": null,
+      "dem_pod": null,
+      "det_pod": null,
+      "comb_pod": 14,
+      "vessel_carrier": "SITC"
+    }
+  },
+  "CNNSA->THLCH": {
+    "MAERSK": {
+      "dem_pol": null,
+      "det_pol": null,
+      "comb_pol": 8,
+      "dem_pod": null,
+      "det_pod": null,
+      "comb_pod": 14,
+      "vessel_carrier": "MAERSK LINE"
+    },
+    "NNR GLOBAL LOGISTICS": {
+      "dem_pol": null,
+      "det_pol": null,
+      "comb_pol": 7,
+      "dem_pod": null,
+      "det_pod": null,
+      "comb_pod": 14,
+      "vessel_carrier": "EVERGREEN"
+    },
+    "OOCL": {
+      "dem_pol": null,
+      "det_pol": null,
+      "comb_pol": 7,
+      "dem_pod": null,
+      "det_pod": null,
+      "comb_pod": 14,
+      "vessel_carrier": "ONE / COSCO / OOCL"
+    },
+    "RCL": {
+      "dem_pol": null,
+      "det_pol": 10,
+      "comb_pol": null,
+      "dem_pod": null,
+      "det_pod": null,
+      "comb_pod": 14,
+      "vessel_carrier": "RCL"
+    }
+  },
+  "CNSHA->THLCH": {
+    "KWE": {
+      "dem_pol": 7,
+      "det_pol": 7,
+      "comb_pol": null,
+      "dem_pod": null,
+      "det_pod": null,
+      "comb_pod": 14,
+      "vessel_carrier": "COSCO / EMC / CNC"
+    },
+    "MAERSK": {
+      "dem_pol": null,
+      "det_pol": null,
+      "comb_pol": 7,
+      "dem_pod": null,
+      "det_pod": null,
+      "comb_pod": 14,
+      "vessel_carrier": "MAERSK LINE"
+    },
+    "NNR GLOBAL LOGISTICS": {
+      "dem_pol": 3,
+      "det_pol": 7,
+      "comb_pol": null,
+      "dem_pod": 7,
+      "det_pod": 14,
+      "comb_pod": null,
+      "vessel_carrier": "SITC"
+    },
+    "RCL": {
+      "dem_pol": null,
+      "det_pol": 10,
+      "comb_pol": null,
+      "dem_pod": null,
+      "det_pod": null,
+      "comb_pod": 14,
+      "vessel_carrier": "RCL+ONE"
+    },
+    "SITC CONTAINER LINES": {
+      "dem_pol": 3,
+      "det_pol": 7,
+      "comb_pol": null,
+      "dem_pod": null,
+      "det_pod": null,
+      "comb_pod": 14,
+      "vessel_carrier": "SITC"
+    }
+  }
+}

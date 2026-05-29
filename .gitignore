@@ -1,0 +1,32 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.Python
+
+# Environment
+.env
+
+# Generated outputs
+output/
+
+# Cache
+cache/
+
+# Excel outputs (keep reference file in data/)
+*.xlsx
+!data/*.xlsx
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Debug artifacts
+gocomet_debug.png
