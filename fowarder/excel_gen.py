@@ -12,7 +12,6 @@ from fowarder.freightpulse.client import (
     build_fp_remarks, build_fp_ttap_comment, build_fp_index_note,
 )
 from fowarder.gocomet.client import get_schedule_for_carrier
-from fowarder.dd_scraper.loaders import load_contracted_dd, get_dd_for_carrier, fmt_dd_cell
 
 # ---------------------------------------------------------------------------
 # STYLES
@@ -50,8 +49,7 @@ def generate_excel(
     scraped_schedules,
     output_path,
 ):
-    generated_at  = datetime.now().strftime("%Y-%m-%d %H:%M")
-    contracted_dd = load_contracted_dd()
+    generated_at = datetime.now().strftime("%Y-%m-%d %H:%M")
 
     wb = Workbook()
     ws = wb.active
@@ -76,34 +74,28 @@ def generate_excel(
             is_first = (i == 0)
             fill = FILL_ROUTE if is_first else (FILL_ALT if row_idx % 2 == 0 else FILL_NONE)
 
-            sched  = get_schedule_for_carrier(scraped_sched, carrier)
-            dd     = get_dd_for_carrier(route_key, carrier, contracted_dd)
-            dd_src = dd.get("source", "") if dd else ""
+            sched = get_schedule_for_carrier(scraped_sched, carrier)
 
             row_data = [
-                pol_name if is_first else "",
-                pod_name if is_first else "",
-                "", "", "", "",
-                pol_name, pod_name,
-                carrier, "",
-                "", "", "", "", "",
-                sched.get("transit_days", ""),
-                sched.get("frequency", ""),
-                sched.get("transshipment", ""),
-                sched.get("vessel", ""),
-                sched.get("cy_cutoff_day", ""),
-                sched.get("etd_day", ""),
-                0,
-                sched.get("eta_day", ""),
-                fmt_dd_cell(dd.get("dem_pol")  if dd else None, dd_src),
-                fmt_dd_cell(dd.get("det_pol")  if dd else None, dd_src),
-                fmt_dd_cell(dd.get("comb_pol") if dd else None, dd_src),
-                fmt_dd_cell(dd.get("dem_pod")  if dd else None, dd_src),
-                fmt_dd_cell(dd.get("det_pod")  if dd else None, dd_src),
-                fmt_dd_cell(dd.get("comb_pod") if dd else None, dd_src),
-                fp_remarks if is_first else "",
-                build_fp_ttap_comment(carrier, carriers_perf),
-                "", "",
+                pol_name if is_first else "",   # A
+                pod_name if is_first else "",   # B
+                "", "", "", "",                  # C D E F
+                pol_name, pod_name,              # G H
+                carrier, "",                     # I J
+                "", "", "", "", "",              # K L M N O
+                sched.get("transit_days", ""),   # P
+                sched.get("frequency", ""),      # Q
+                sched.get("transshipment", ""),  # R
+                sched.get("vessel", ""),         # S
+                sched.get("cy_cutoff_day", ""),  # T
+                sched.get("etd_day", ""),        # U
+                0,                               # V (always 0)
+                sched.get("eta_day", ""),        # W
+                "", "", "",                      # X Y Z  (D&D POL — pending live API)
+                "", "", "",                      # AA AB AC (D&D POD — pending live API)
+                fp_remarks if is_first else "",  # AD
+                build_fp_ttap_comment(carrier, carriers_perf),  # AE
+                "", "",                          # AF AG
             ]
 
             for col_idx, value in enumerate(row_data, start=1):

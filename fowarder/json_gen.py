@@ -14,9 +14,9 @@ Output structure:
           "MAERSK": {
             "transit_days", "frequency", "transshipment", "vessel",
             "cy_cutoff_day", "etd_day", "eta_day",
-            "dem_pol", "det_pol", "comb_pol",
-            "dem_pod", "det_pod", "comb_pod",
-            "dd_source",      // "contracted" | "std" | null
+            "dem_pol", "det_pol", "comb_pol",       // null — pending live D&D API
+            "dem_pod", "det_pod", "comb_pod",       // null — pending live D&D API
+            "dd_source",                            // null until live source integrated
             "ttap_comment"
           }
         }
@@ -24,8 +24,8 @@ Output structure:
     }
   }
 
-Only auto-filled columns included. Manual columns (K-N, O, C-F, J, AF-AG) omitted.
-D&D values are raw integers. dd_source indicates origin: contracted | std | null.
+D&D fields (X-AC) are null pending live API integration.
+See fowarder/dd_scraper/client.py and docs/adr/0002-remove-manual-dd-data.md.
 """
 
 import json
@@ -35,7 +35,6 @@ from datetime import datetime
 from fowarder.config import ROUTES
 from fowarder.freightpulse.client import build_fp_remarks, build_fp_ttap_comment
 from fowarder.gocomet.client import get_schedule_for_carrier
-from fowarder.dd_scraper.loaders import load_contracted_dd, get_dd_for_carrier
 
 
 def generate_json(
@@ -43,8 +42,7 @@ def generate_json(
     scraped_schedules,
     output_path,
 ):
-    generated_at  = datetime.now().strftime("%Y-%m-%d %H:%M")
-    contracted_dd = load_contracted_dd()
+    generated_at = datetime.now().strftime("%Y-%m-%d %H:%M")
 
     out = {
         "generated_at": generated_at,
@@ -71,9 +69,7 @@ def generate_json(
         }
 
         for carrier in route["carriers"]:
-            sched  = get_schedule_for_carrier(scraped_sched, carrier)
-            dd     = get_dd_for_carrier(route_key, carrier, contracted_dd)
-            dd_src = dd.get("source") if dd else None
+            sched = get_schedule_for_carrier(scraped_sched, carrier)
 
             route_entry["carriers"][carrier] = {
                 "transit_days":  sched.get("transit_days") or None,
@@ -83,14 +79,15 @@ def generate_json(
                 "cy_cutoff_day": sched.get("cy_cutoff_day") or None,
                 "etd_day":       sched.get("etd_day")       or None,
                 "eta_day":       sched.get("eta_day")       or None,
-                "dem_pol":       dd.get("dem_pol")  if dd else None,
-                "det_pol":       dd.get("det_pol")  if dd else None,
-                "comb_pol":      dd.get("comb_pol") if dd else None,
-                "dem_pod":       dd.get("dem_pod")  if dd else None,
-                "det_pod":       dd.get("det_pod")  if dd else None,
-                "comb_pod":      dd.get("comb_pod") if dd else None,
-                "dd_source":     dd_src,
-                "ttap_comment":  build_fp_ttap_comment(carrier, carriers_perf) or None,
+                # D&D pending live API — see fowarder/dd_scraper/client.py
+                "dem_pol":   None,
+                "det_pol":   None,
+                "comb_pol":  None,
+                "dem_pod":   None,
+                "det_pod":   None,
+                "comb_pod":  None,
+                "dd_source": None,
+                "ttap_comment": build_fp_ttap_comment(carrier, carriers_perf) or None,
             }
 
         out["routes"][route_key] = route_entry
