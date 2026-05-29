@@ -68,6 +68,21 @@ python main.py [--output excel|json|both] [--refresh]
         +-- Step 2: Generate output
             fowarder/excel_gen.py -> output/Freight_Summary_YYYYMMDD_HHMM.xlsx
             fowarder/json_gen.py  -> output/Freight_Summary_YYYYMMDD_HHMM.json
+
+
+Tried — no data returned for current routes (CN/CA/JP -> TH):
+
+  [x] ShippingRates.org    POST /api/dd/compare            India-centric, returns {} for all current countries
+  [x] ShippingRates.org    GET  /api/vessel-schedule-options  no sailings for any configured route pair
+  [x] D&D web scraper      carrier websites (MAERSK, ONE,  all blocked: PNG images / JS SPAs / DNS failure
+                           COSCO, EVERGREEN, YANG MING,    see docs/adr/0001-remove-shippingrates-and-dd-webscraper.md
+                           WAN HAI LINES)
+
+Pending — access request / demo not yet completed:
+
+  [ ] Searates             fowarder/searates/client.py     API approval pending; target cols M/N (spot rates)
+  [ ] Freightify           fowarder/freightify/client.py   Demo meeting booked; column coverage unknown
+  [ ] Portcast             fowarder/portcast/client.py     Demo pending; target cols P-W (predictive schedules)
 ```
 
 ## Project structure
@@ -77,10 +92,11 @@ fowarder/                    Core package — one subfolder per data source
   freightpulse/client.py       FreightPulse API (cols AD, AE, Row 1 index)
   gocomet/client.py            GoComet public API (cols P-W schedules)
   dd_scraper/loaders.py        D&D JSON loaders + priority resolver
-  searates/client.py           Stub — API approval pending
-  freightos/client.py          Stub — API approval pending
-  freightify/client.py         Stub — demo meeting pending
-  xeneta/client.py             Stub — research only, no API access
+  searates/client.py           Stub — API approval pending (target: cols M/N spot rates)
+  freightos/client.py          Stub — API approval pending (target: cols M/N spot rates)
+  freightify/client.py         Stub — demo meeting pending (coverage unknown)
+  portcast/client.py           Stub — demo pending (target: cols P-W predictive schedules)
+  xeneta/client.py             Stub — research only, no API access (target: cols K-N, AE)
   cargorates/client.py         Stub — platform not found online
   config.py                    ROUTES, COLUMNS, carrier mappings
   excel_gen.py                 openpyxl workbook builder
