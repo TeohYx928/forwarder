@@ -44,40 +44,30 @@ JSON shape: nested `route -> carrier -> auto-filled fields` (raw integers, no ma
 ```
 python main.py [--output excel|json|both] [--refresh]
         |
-        |-- Step 1: FreightPulse API -----------------------> cols AD, AE, Row 1
-        |   freightpulse/client.py                            port congestion,
-        |   GET /port-congestion                              carrier performance,
-        |   GET /carriers                                     freight indices
-        |   GET /disruptions
-        |   GET /freight-rates
+        |-- Step 1: Data Extraction
+        |   |
+        |   |-- 1.1 FreightPulse API -----------------------> cols AD, AE, Row 1
+        |   |   fowarder/freightpulse/client.py               port congestion,
+        |   |   GET /port-congestion                          carrier performance,
+        |   |   GET /carriers                                 freight indices
+        |   |   GET /disruptions
+        |   |   GET /freight-rates
+        |   |
+        |   |-- 1.2 GoComet public API ---------------------> cols P Q R S T U W
+        |   |   fowarder/gocomet/client.py                    transit, frequency,
+        |   |   GET /api/v1/ports (UUID lookup)               transshipment, vessel,
+        |   |   GET /api/v1/public/vessel-schedules           ETD/ETA day of week
+        |   |                                                 cache: 30 days (3/month limit)
+        |   |
+        |   +-- 1.3 D&D loaders (JSON files) --------------> cols X Y Z AA AB AC
+        |       fowarder/dd_scraper/loaders.py               priority chain:
+        |       get_dd_for_carrier()                          1. data/dd_contracted.json
+        |                                                     2. data/dd_standard.json
+        |                                                     3. blank
         |
-        |-- Step 2: ShippingRates.org D&D ------------------> cols X-AC (India only)
-        |   shippingrates/client.py                           returns {} for CN/CA/JP/TH
-        |   POST /api/dd/compare                              cache: 7 days
-        |
-        |-- Step 3: ShippingRates.org schedules ------------> cols P-W (fallback)
-        |   shippingrates/client.py                           no data for current routes
-        |   GET /api/vessel-schedule-options                  cache: 24h
-        |
-        |-- Step 4: D&D web scraper (CA/JP routes) ---------> cols X-AC
-        |   dd_scraper/scraper.py                             all carriers blocked (PNG/JS)
-        |   requests + Playwright fallback                    cache: 30 days
-        |
-        |-- Step 5: GoComet public API ---------------------> cols P Q R S T U W
-        |   gocomet/client.py                                 transit, frequency,
-        |   GET /api/v1/ports (UUID lookup)                   transshipment, vessel,
-        |   GET /api/v1/public/vessel-schedules               ETD/ETA day of week
-        |                                                     cache: 30 days (3/month limit)
-        |
-        |-- Step 6: D&D priority resolver ------------------> cols X Y Z AA AB AC
-        |   dd_scraper/scraper.py                             1. dd_contracted.json
-        |   get_dd_for_carrier()                              2. dd_standard.json
-        |                                                     3. scraped (step 4)
-        |                                                     4. blank
-        |
-        +-- Step 7: Generate output
-            excel_gen.py  -> output/Freight_Summary_YYYYMMDD_HHMM.xlsx
-            json_gen.py   -> output/Freight_Summary_YYYYMMDD_HHMM.json
+        +-- Step 2: Generate output
+            fowarder/excel_gen.py -> output/Freight_Summary_YYYYMMDD_HHMM.xlsx
+            fowarder/json_gen.py  -> output/Freight_Summary_YYYYMMDD_HHMM.json
 ```
 
 ## Project structure
@@ -86,8 +76,7 @@ python main.py [--output excel|json|both] [--refresh]
 fowarder/                    Core package — one subfolder per data source
   freightpulse/client.py       FreightPulse API (cols AD, AE, Row 1 index)
   gocomet/client.py            GoComet public API (cols P-W schedules)
-  shippingrates/client.py      ShippingRates.org API (D&D + schedules)
-  dd_scraper/scraper.py        Web scraper + D&D JSON loaders + priority resolver
+  dd_scraper/loaders.py        D&D JSON loaders + priority resolver
   searates/client.py           Stub — API approval pending
   freightos/client.py          Stub — API approval pending
   freightify/client.py         Stub — demo meeting pending
