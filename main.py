@@ -11,14 +11,14 @@ import os
 import sys
 from datetime import datetime
 
-from freightify.config import ROUTES, LOCODE_TO_COUNTRY
-from freightify.clients import fetch_fp_all, fetch_all_dd, fetch_all_schedules
-from freightify.scrapers import scrape_schedule_for_route
-from freightify.excel_gen import generate_excel
+from fowarder.config import ROUTES, LOCODE_TO_COUNTRY
+from fowarder.freightpulse.client import fetch_fp_all
+from fowarder.shippingrates.client import fetch_all_dd, fetch_all_schedules
+from fowarder.gocomet.client import scrape_schedule_for_route
+from fowarder.excel_gen import generate_excel
 
-# Optional: standard D&D scraper for CA/JP routes
 try:
-    from freightify.dd_scraper import fetch_standard_dd as _fetch_std_dd
+    from fowarder.dd_scraper.scraper import fetch_standard_dd as _fetch_std_dd
     _HAS_DD_SCRAPER = True
 except ImportError:
     _HAS_DD_SCRAPER = False

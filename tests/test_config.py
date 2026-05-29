@@ -4,7 +4,7 @@ import sys
 import os
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from freightify.config import ROUTES, COLUMNS, LOCODE_TO_COUNTRY, FORWARDER_VESSEL_MAP
+from fowarder.config import ROUTES, COLUMNS, LOCODE_TO_COUNTRY, FORWARDER_VESSEL_MAP
 
 
 def test_columns_count():
