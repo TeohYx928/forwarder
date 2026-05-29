@@ -1,4 +1,4 @@
-# Freightify — Freight Summary Excel Generator
+# Fowarder — Freight Summary Excel Generator
 
 Generates a `FCL V-V CIF` Excel sheet for 5 routes x 6 carriers with auto-filled
 schedule, D&D free-time, and market intelligence data.
@@ -27,7 +27,40 @@ python main.py
 python main.py --refresh
 ```
 
-Output file is written to `output/Freight_Summary_YYYYMMDD_HHMM.xlsx`.
+Output: `output/Freight_Summary_YYYYMMDD_HHMM.xlsx`
+
+## Project structure
+
+```
+fowarder/                    Core package — one subfolder per data source
+  freightpulse/client.py       FreightPulse API (cols AD, AE, Row 1 index)
+  gocomet/client.py            GoComet public API (cols P-W schedules)
+  shippingrates/client.py      ShippingRates.org API (D&D + schedules)
+  dd_scraper/scraper.py        Web scraper + D&D JSON loaders + priority resolver
+  searates/client.py           Stub — API approval pending
+  freightos/client.py          Stub — API approval pending
+  freightify/client.py         Stub — demo meeting pending
+  xeneta/client.py             Stub — research only, no API access
+  cargorates/client.py         Stub — platform not found online
+  config.py                    ROUTES, COLUMNS, carrier mappings
+  excel_gen.py                 openpyxl workbook builder
+scripts/                     One-time and debug utilities
+  extract_dd.py                Re-extract contracted D&D from reference Excel
+  debug_gocomet.py             Inspect GoComet page rendering (requires Playwright)
+data/                        Reference data files (committed to git)
+  dd_contracted.json           Negotiated CN->TH D&D terms
+  dd_standard.json             Published CA/JP->TH D&D tariffs
+  dd_images/                   Carrier tariff screenshots
+docs/                        Reference documentation
+  column_reference.md          Full column A-AG spec
+  API_Data_Summary.md          FreightPulse data mapping
+  platform_coverage.md         All 9 platforms — coverage matrix + integration status
+tests/                       Smoke tests
+cache/                       API response cache (gitignored)
+  scrape/                      GoComet cache (TTL 30 days)
+  sr/                          ShippingRates.org cache (TTL 7-24h)
+output/                      Generated Excel files (gitignored)
+```
 
 ## One-time / maintenance scripts
 
@@ -36,40 +69,28 @@ Output file is written to `output/Freight_Summary_YYYYMMDD_HHMM.xlsx`.
 python scripts/extract_dd.py
 
 # Test D&D scraper in isolation
-python freightify/dd_scraper.py CA TH --force
-python freightify/dd_scraper.py JP TH
+python fowarder/dd_scraper/scraper.py CA TH --force
+python fowarder/dd_scraper/scraper.py JP TH
 
 # Debug GoComet page rendering (requires Playwright)
 python scripts/debug_gocomet.py
 ```
 
-## Project structure
-
-```
-freightify/          Core Python package
-scripts/             One-time and debug utilities
-data/                Reference data files (committed)
-  dd_contracted.json   Negotiated CN->TH D&D terms
-  dd_standard.json     Published CA/JP->TH D&D tariffs
-  dd_images/           Carrier tariff screenshots
-docs/                Reference documentation
-  column_reference.md  Full column A-AG spec
-  API_Data_Summary.md  FreightPulse data mapping
-tests/               Smoke tests
-cache/               API cache (gitignored)
-  scrape/              GoComet cache (TTL 30 days)
-  sr/                  ShippingRates.org cache (TTL 7-24h)
-output/              Generated Excel files (gitignored)
-```
-
 ## Cache
 
 Delete cache files to force refresh without `--refresh` flag:
-- GoComet: `cache/scrape/sched_*.json` (costs 1 search/route from free tier)
-- ShippingRates: `cache/sr/` (costs API quota)
+- GoComet: `cache/scrape/sched_*.json` — costs 1 search/route (3/month free tier)
+- ShippingRates: `cache/sr/` — costs API quota (25 req/month free tier)
 
 ## D&D data maintenance
 
 - **CN->TH contracted terms**: edit `data/dd_contracted.json` directly
 - **CA/JP->TH standard terms**: edit `data/dd_standard.json`
 - See `CONTEXT.md` for domain glossary and `docs/column_reference.md` for column spec
+
+## Adding a new data source
+
+1. Create `fowarder/<platform>/` with `__init__.py` and `client.py`
+2. Follow the cache pattern in `fowarder/gocomet/client.py`
+3. Wire into `fowarder/excel_gen.py` for the target columns
+4. See `docs/platform_coverage.md` for which columns each evaluated platform targets
