@@ -7,19 +7,12 @@ from openpyxl import Workbook
 from openpyxl.styles import Font, PatternFill, Alignment
 from openpyxl.utils import get_column_letter
 
-from fowarder.config import COLUMNS, ROUTES, CARRIER_TO_SR_SLUG, LOCODE_TO_COUNTRY
+from fowarder.config import COLUMNS, ROUTES
 from fowarder.freightpulse.client import (
     build_fp_remarks, build_fp_ttap_comment, build_fp_index_note,
 )
-from fowarder.shippingrates.client import parse_sr_schedule_for_carrier
 from fowarder.gocomet.client import get_schedule_for_carrier
-from fowarder.dd_scraper.scraper import load_contracted_dd, get_dd_for_carrier, fmt_dd_cell
-
-try:
-    from fowarder.dd_scraper.scraper import fetch_standard_dd as _fetch_std_dd
-    _HAS_DD_SCRAPER = True
-except ImportError:
-    _HAS_DD_SCRAPER = False
+from fowarder.dd_scraper.loaders import load_contracted_dd, get_dd_for_carrier, fmt_dd_cell
 
 # ---------------------------------------------------------------------------
 # STYLES
@@ -54,9 +47,8 @@ COLUMN_WIDTHS = {
 
 def generate_excel(
     congestion, carriers_perf, disruptions, indices,
-    dd_by_country, raw_schedules, scraped_schedules,
+    scraped_schedules,
     output_path,
-    standard_dd=None,
 ):
     generated_at  = datetime.now().strftime("%Y-%m-%d %H:%M")
     contracted_dd = load_contracted_dd()
@@ -72,24 +64,20 @@ def generate_excel(
 
     row_idx = 2
     for route in ROUTES:
-        pol_code = route["pol_code"]
-        pod_code = route["pod_code"]
-        pol_name = route["pol_name"]
-        pod_name = route["pod_name"]
-        route_key    = f"{pol_code}->{pod_code}"
-        raw_sched    = raw_schedules.get(route_key, {})
+        pol_code      = route["pol_code"]
+        pod_code      = route["pod_code"]
+        pol_name      = route["pol_name"]
+        pod_name      = route["pod_name"]
+        route_key     = f"{pol_code}->{pod_code}"
         scraped_sched = scraped_schedules.get(route_key, {})
-        fp_remarks   = build_fp_remarks(pol_code, pod_code, disruptions, congestion)
+        fp_remarks    = build_fp_remarks(pol_code, pod_code, disruptions, congestion)
 
         for i, carrier in enumerate(route["carriers"]):
             is_first = (i == 0)
             fill = FILL_ROUTE if is_first else (FILL_ALT if row_idx % 2 == 0 else FILL_NONE)
 
-            sched = parse_sr_schedule_for_carrier(raw_sched, carrier)
-            if not sched:
-                sched = get_schedule_for_carrier(scraped_sched, carrier)
-
-            dd     = get_dd_for_carrier(route_key, carrier, contracted_dd, standard_dd)
+            sched  = get_schedule_for_carrier(scraped_sched, carrier)
+            dd     = get_dd_for_carrier(route_key, carrier, contracted_dd)
             dd_src = dd.get("source", "") if dd else ""
 
             row_data = [
