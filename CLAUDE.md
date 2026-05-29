@@ -7,8 +7,6 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ```bash
 # Install dependencies
 pip install -r requirements.txt
-# Optional (Playwright for JS-heavy carrier D&D pages):
-pip install playwright && playwright install chromium
 
 # Configure API key
 cp .env.example .env   # then edit .env and set FP_API_KEY
@@ -25,32 +23,22 @@ python main.py --output both
 # Force-refresh all API calls (burns GoComet free tier quota)
 python main.py --refresh
 python main.py --output json --refresh
-
-# Test D&D scraper in isolation
-python fowarder/dd_scraper/scraper.py CA TH --force
-python fowarder/dd_scraper/scraper.py JP TH
-
-# Re-extract contracted D&D from reference Excel (one-time)
-python scripts/extract_dd.py
 ```
 
-Cache directories: `cache/scrape/` (GoComet, TTL 30 days), `cache/sr/` (ShippingRates.org, TTL 7-24h). Delete files to force refresh without `--refresh` flag.
+Cache directory: `cache/scrape/` (GoComet, TTL 30 days). Delete files to force refresh without `--refresh` flag.
 
 Output files are written to `output/` (gitignored).
 
 ## Architecture
 
 ```
-main.py                                 orchestrates all steps -> calls generate_excel()
+main.py                                 orchestrates all steps -> calls generate_excel() / generate_json()
 fowarder/config.py                      ROUTES, COLUMNS, CARRIER_TO_FP_CODE, FORWARDER_VESSEL_MAP
 fowarder/excel_gen.py                   openpyxl workbook builder
+fowarder/json_gen.py                    JSON export (nested route->carrier)
 fowarder/freightpulse/client.py         FreightPulse API (cols AD, AE, Row 1)
 fowarder/gocomet/client.py              GoComet public API (cols P-W schedules)
-fowarder/shippingrates/client.py        ShippingRates.org API (D&D + schedule fallback)
-fowarder/dd_scraper/scraper.py          carrier website scraper + D&D JSON loaders + priority resolver
-data/dd_contracted.json                 negotiated D&D terms extracted from reference Excel
-data/dd_standard.json                   manually-maintained standard published tariffs
-scripts/extract_dd.py                   one-time script: reads reference Excel -> writes dd_contracted.json
+fowarder/dd_scraper/client.py           Stub — D&D live API pending (cols X-AC blank)
 scripts/debug_gocomet.py               debug utility: inspect GoComet page rendering
 ```
 
@@ -60,35 +48,33 @@ scripts/debug_gocomet.py               debug utility: inspect GoComet page rende
 |---|---|---|
 | `freightpulse/` | Active | Port congestion, carrier performance, freight indices |
 | `gocomet/` | Active | Vessel schedules (transit, frequency, ETD/ETA) |
-| `shippingrates/` | Active | D&D free days + vessel schedules (India-centric) |
-| `dd_scraper/` | Active | Web scraper for carrier D&D pages + JSON data loaders |
-| `searates/` | Stub | Spot rates — API approval pending |
-| `freightos/` | Stub | Spot rates — API approval pending |
-| `freightify/` | Stub | Unknown coverage — demo meeting pending |
-| `xeneta/` | Stub | Rate benchmarks — research only, no API access |
-| `cargorates/` | Stub | Unknown — platform not found online |
+| `dd_scraper/` | Stub — pending | D&D free time (cols X-AC) — blank until live API integrated |
+| `searates/` | Stub — meeting 4 Jun 2026 2pm MYT | Spot rates |
+| `freightos/` | Stub — API approval pending | Spot rates |
+| `freightify/` | Stub — demo pending | Unknown coverage |
+| `portcast/` | Stub — internal confirmation pending | Predictive schedules |
+| `xeneta/` | Stub — API approval pending | Rate benchmarks |
+| `cargorates/` | Stub — API approval pending | Unknown coverage |
 
-Each stub has a `client.py` with a docstring describing the platform, target columns, and blocking reason. See `docs/platform_coverage.md` for full coverage matrix.
+Each stub has a `client.py` documenting the platform, target columns, and blocking reason. See `docs/platform_coverage_0529.md` for full coverage matrix.
 
 ### Data flow per carrier row
 
 ```
-GoComet API (gocomet/client.py)          -> cols P Q R S T U W  (schedule)
-ShippingRates.org (shippingrates/)       -> cols P Q R S T U W  (SR fallback, no data for current routes)
-dd_contracted.json  -|
-dd_standard.json    -| priority          -> cols X Y Z AA AB AC  (D&D free time)
-dd_scraper/scraper  -|
-FreightPulse API (freightpulse/)         -> col AD (Remarks), col AE (TTAP Comment), Row 1 (market index)
+GoComet API (gocomet/client.py)      -> cols P Q R S T U W  (schedule)
+FreightPulse API (freightpulse/)     -> col AD (Remarks), col AE (TTAP Comment), Row 1 (market index)
+cols X Y Z AA AB AC                  -> BLANK — D&D pending live API (see fowarder/dd_scraper/client.py)
 ```
 
-### D&D priority chain (highest -> lowest)
+### D&D cols X-AC — blank pending live source
 
-1. `data/dd_contracted.json` — negotiated terms from reference Excel (CN routes)
-2. `data/dd_standard.json` — manually-maintained published tariffs (CA/JP routes)
-3. `fowarder/dd_scraper/scraper.py` — auto-scraped (fallback; all carrier sites currently blocked)
-4. Blank
+Manual JSON sources (`dd_contracted.json`, `dd_standard.json`) removed 2026-05-29 because
+they relied on manual updates to the reference Excel outside this tool.
+See `docs/adr/0002-remove-manual-dd-data.md`.
 
-`get_dd_for_carrier()` in `fowarder/dd_scraper/scraper.py` implements this. Forwarders (DIMERCO, NNR, KWE) inherit D&D from their vessel carrier via `FORWARDER_VESSEL_MAP` in `config.py`. NYK LINE maps to ONE's tariff (merged 2018) via `_STD_CARRIER_ALIAS` in `dd_scraper/scraper.py`.
+Cols X-AC will remain blank until one of these is integrated:
+- `fowarder/dd_scraper/client.py` — implement here once live source confirmed
+- Candidates: Freightify (demo pending), Searates (meeting 4 Jun 2026 2pm MYT), Xeneta (API pending)
 
 ### Key constraints
 
@@ -108,17 +94,11 @@ All routes and carriers are in `fowarder/config.py`:
 
 API key is loaded from the `FP_API_KEY` environment variable (set in `.env`).
 
-## D&D data maintenance
-
-**CN->TH contracted terms**: edit `data/dd_contracted.json` directly. Schema: `{route_key: {carrier: {dem_pol, det_pol, comb_pol, dem_pod, det_pod, comb_pod, vessel_carrier}}}`. `vessel_carrier` is informational only.
-
-**CA/JP->TH standard terms**: edit `data/dd_standard.json`. Same numeric fields; omit or set `null` for unknowns. Entries where all six D&D fields are `null` are skipped by `load_standard_dd()`. Fields prefixed `_` (e.g. `_notes`, `_source`) are metadata and are ignored by the loader.
-
 ## Adding a new data source
 
 1. Create `fowarder/<platform>/` with `__init__.py` and `client.py`
-2. Implement client; follow the cache pattern in `gocomet/client.py` (file-based JSON, TTL)
-3. Wire into `fowarder/excel_gen.py` for the target columns
+2. Implement client; follow the cache pattern in `fowarder/gocomet/client.py` (file-based JSON, TTL)
+3. Wire into `fowarder/excel_gen.py` and `fowarder/json_gen.py` for the target columns
 4. Update the source folder map table above
 
 ## Domain glossary
