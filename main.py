@@ -15,10 +15,40 @@ import os
 from datetime import datetime
 
 from fowarder.config import ROUTES
-from fowarder.freightpulse.client import fetch_fp_all
-from fowarder.gocomet.client import scrape_schedule_for_route
+from fowarder.harness import collect
+from fowarder.harness.runner import market_indices
+from fowarder.gocomet.client import cache_status, clear_cache
 from fowarder.excel_gen import generate_excel
 from fowarder.json_gen import generate_json
+
+
+def _print_cache_status():
+    rows = cache_status()
+    print("GoComet cache status (cache/scrape/):")
+    if not rows:
+        print("  (empty)")
+        return
+    print(f"  {'FILE':<34} {'KIND':<10} {'AGE':>10} {'TTL':>8}  STATE")
+    for r in rows:
+        age = f"{r['age_h']:.1f}h" if r["age_h"] is not None else "?"
+        ttl = f"{r['ttl_h']}h" if r["ttl_h"] is not None else "-"
+        if r["age_h"] is None:
+            state = "CORRUPT"
+        elif r["fresh"] is True:
+            state = "fresh (HIT)"
+        elif r["fresh"] is False:
+            state = "STALE (miss)"
+        else:
+            state = "-"
+        print(f"  {r['name']:<34} {r['kind']:<10} {age:>10} {ttl:>8}  {state}")
+
+
+def _do_clear_cache(which):
+    print(f"Clearing GoComet cache: {which}")
+    if which in ("schedules", "all"):
+        print("  WARNING: next run re-fetches schedules -> burns GoComet quota (3 searches/month).")
+    n = clear_cache(which)
+    print(f"  deleted {n} file(s).")
 
 
 def main():
@@ -34,7 +64,29 @@ def main():
         action="store_true",
         help="Force-refresh all API calls (burns GoComet free tier quota)",
     )
+    parser.add_argument(
+        "--cache-status",
+        action="store_true",
+        help="Show GoComet cache files (age / TTL / fresh-or-stale), then exit",
+    )
+    parser.add_argument(
+        "--clear-cache",
+        nargs="?",
+        const="schedules",
+        choices=["schedules", "ports", "all"],
+        metavar="schedules|ports|all",
+        help="Delete cached files then exit (default: schedules). "
+             "Clearing schedules burns quota on the next run.",
+    )
     args = parser.parse_args()
+
+    # ---- cache management actions: do, then exit (no pipeline) ----
+    if args.cache_status:
+        _print_cache_status()
+        return
+    if args.clear_cache is not None:
+        _do_clear_cache(args.clear_cache)
+        return
 
     print("=" * 60)
     print("  Freight Summary Generator (multi-platform)")
@@ -46,24 +98,15 @@ def main():
         print("  Mode   : use cache where available (saves quota)")
     print("=" * 60)
 
-    # ---- 1. FreightPulse ----
+    # ---- 1. Collect all sources via harness ----
     print()
-    congestion, carriers_perf, disruptions, indices = fetch_fp_all()
+    cellmap = collect(ROUTES, force=args.refresh)
+    indices = market_indices()
 
-    # ---- 2. GoComet schedules ----
-    print("\nFetching schedule data (GoComet API)...")
-    scraped_schedules = {}
-    for route in ROUTES:
-        key = f"{route['pol_code']}->{route['pod_code']}"
-        scraped_schedules[key] = scrape_schedule_for_route(
-            route["pol_code"], route["pod_code"],
-            force=args.refresh,
-        )
-
-    # ---- 3. Generate output ----
+    # ---- 2. Generate output ----
     os.makedirs("output", exist_ok=True)
     timestamp    = datetime.now().strftime("%Y%m%d_%H%M")
-    shared_args  = (congestion, carriers_perf, disruptions, indices, scraped_schedules)
+    shared_args  = (cellmap, indices)
     outputs      = []
 
     if args.output in ("excel", "both"):

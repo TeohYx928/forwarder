@@ -4,6 +4,20 @@
 
 **Last updated:** 2026-05-29 (status update: Searates, Portcast, Xeneta, Cargorates.ai)
 
+> **Superseded by `docs/platform_coverage_0602.md`** — see that file for current state.
+> This snapshot preserved for reference. Changes made after 2026-05-29:
+>
+> - Harness layer added (`fowarder/harness/`) — uniform `FreightSource` Protocol contract
+>   over all sources; `collect()` runner returns cell map `{route: {carrier: {col: value}}}`;
+>   `excel_gen` + `json_gen` + `main.py` no longer import any source client directly.
+> - `DDScraperSource` stub registered (cols X-AC, STUB status — skipped by runner).
+> - Replay mode added: `collect(replay=True)` — zero network, reads GoComet cache only.
+> - Cache management flags: `main.py --cache-status` and `--clear-cache [schedules|ports|all]`.
+> - `cache/sr/` confirmed orphaned (ShippingRates.org removed 2026-05-29; all files dead).
+> - No new data sources integrated. Searates meeting 4 Jun 2026 2pm MYT is next action.
+> - Freightos: meeting 2 Jun 2026 2pm — PIC no-show; to reschedule.
+> - Portcast: follow-up reply received; date proposed 3 Jun 2026 2pm, awaiting confirmation.
+
 ---
 
 ## 1. Overview

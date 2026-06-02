@@ -33,15 +33,10 @@ import os
 from datetime import datetime
 
 from fowarder.config import ROUTES
-from fowarder.freightpulse.client import build_fp_remarks, build_fp_ttap_comment
-from fowarder.gocomet.client import get_schedule_for_carrier
 
 
-def generate_json(
-    congestion, carriers_perf, disruptions, indices,
-    scraped_schedules,
-    output_path,
-):
+def generate_json(cellmap, indices, output_path):
+    """cellmap: {route_key: {carrier: {column_letter: value}}} from harness.collect()."""
     generated_at = datetime.now().strftime("%Y-%m-%d %H:%M")
 
     out = {
@@ -59,35 +54,39 @@ def generate_json(
         pol_code      = route["pol_code"]
         pod_code      = route["pod_code"]
         route_key     = f"{pol_code}->{pod_code}"
-        scraped_sched = scraped_schedules.get(route_key, {})
+        carrier_cells = cellmap.get(route_key, {})
+
+        # remarks are route-level (same AD value on every carrier row)
+        first = route["carriers"][0] if route["carriers"] else None
+        remarks = carrier_cells.get(first, {}).get("AD", "") if first else ""
 
         route_entry = {
             "pol_name": route["pol_name"],
             "pod_name": route["pod_name"],
-            "remarks":  build_fp_remarks(pol_code, pod_code, disruptions, congestion),
+            "remarks":  remarks,
             "carriers": {},
         }
 
         for carrier in route["carriers"]:
-            sched = get_schedule_for_carrier(scraped_sched, carrier)
+            c = carrier_cells.get(carrier, {})   # {column_letter: value}
 
             route_entry["carriers"][carrier] = {
-                "transit_days":  sched.get("transit_days") or None,
-                "frequency":     sched.get("frequency")    or None,
-                "transshipment": sched.get("transshipment") or None,
-                "vessel":        sched.get("vessel")        or None,
-                "cy_cutoff_day": sched.get("cy_cutoff_day") or None,
-                "etd_day":       sched.get("etd_day")       or None,
-                "eta_day":       sched.get("eta_day")       or None,
+                "transit_days":  c.get("P") or None,
+                "frequency":     c.get("Q") or None,
+                "transshipment": c.get("R") or None,
+                "vessel":        c.get("S") or None,
+                "cy_cutoff_day": c.get("T") or None,
+                "etd_day":       c.get("U") or None,
+                "eta_day":       c.get("W") or None,
                 # D&D pending live API — see fowarder/dd_scraper/client.py
-                "dem_pol":   None,
-                "det_pol":   None,
-                "comb_pol":  None,
-                "dem_pod":   None,
-                "det_pod":   None,
-                "comb_pod":  None,
+                "dem_pol":   c.get("X")  or None,
+                "det_pol":   c.get("Y")  or None,
+                "comb_pol":  c.get("Z")  or None,
+                "dem_pod":   c.get("AA") or None,
+                "det_pod":   c.get("AB") or None,
+                "comb_pod":  c.get("AC") or None,
                 "dd_source": None,
-                "ttap_comment": build_fp_ttap_comment(carrier, carriers_perf) or None,
+                "ttap_comment": c.get("AE") or None,
             }
 
         out["routes"][route_key] = route_entry
