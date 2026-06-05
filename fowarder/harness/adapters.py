@@ -79,7 +79,7 @@ class FreightPulseSource:
 
     def __init__(self):
         self.replay = False
-        self._data: tuple | None = None   # (congestion, carriers_perf, disruptions, indices)
+        self._data: fp.FpData | None = None
 
     def status(self) -> SourceStatus:
         if not FP_API_KEY:
@@ -89,7 +89,7 @@ class FreightPulseSource:
     def prefetch(self) -> None:
         if self.replay:
             print("  [harness:freightpulse] replay mode -> skipped (no cache layer)")
-            self._data = ({}, {}, [], {})
+            self._data = fp.FpData()
             return
         self._data = fp.fetch_fp_all()
 
@@ -100,20 +100,22 @@ class FreightPulseSource:
     def cells(self, route: RouteCtx, carrier: str, blob: Any) -> dict[str, Any]:
         if self._data is None:
             return {}
-        congestion, carriers_perf, disruptions, _indices = self._data
         out: dict[str, Any] = {}
-        remarks = fp.build_fp_remarks(route.pol_code, route.pod_code, disruptions, congestion)
+        remarks = fp.build_fp_remarks(
+            route.pol_code, route.pod_code,
+            self._data.disruptions, self._data.congestion,
+        )
         if remarks:
             out["AD"] = remarks
-        ttap = fp.build_fp_ttap_comment(carrier, carriers_perf)
+        ttap = fp.build_fp_ttap_comment(carrier, self._data.carriers_perf)
         if ttap:
             out["AE"] = ttap
         return out
 
     @property
     def indices(self) -> dict:
-        """Row 1 market banner data (consumed by excel_gen/json_gen, not a cell)."""
-        return self._data[3] if self._data else {}
+        """Run-level Market Index Row data (FBX/SCFI/WCI). Unioned by collect()."""
+        return self._data.indices if self._data else {}
 
 
 # ---------------------------------------------------------------------------

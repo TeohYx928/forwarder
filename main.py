@@ -16,7 +16,6 @@ from datetime import datetime
 
 from fowarder.config import ROUTES
 from fowarder.harness import collect
-from fowarder.harness.runner import market_indices
 from fowarder.gocomet.client import cache_status, clear_cache
 from fowarder.excel_gen import generate_excel
 from fowarder.json_gen import generate_json
@@ -100,13 +99,12 @@ def main():
 
     # ---- 1. Collect all sources via harness ----
     print()
-    cellmap = collect(ROUTES, force=args.refresh)
-    indices = market_indices()
+    result = collect(ROUTES, force=args.refresh)
 
     # ---- 2. Generate output ----
     os.makedirs("output", exist_ok=True)
     timestamp    = datetime.now().strftime("%Y%m%d_%H%M")
-    shared_args  = (cellmap, indices)
+    shared_args  = (result.cells, result.market)
     outputs      = []
 
     if args.output in ("excel", "both"):

@@ -39,6 +39,18 @@ class RouteCtx:
         return f"{self.pol_code}->{self.pod_code}"
 
 
+@dataclass(frozen=True)
+class RunResult:
+    """Output of collect(): per-Carrier cells + run-level market data.
+
+    cells:  { route_key: { carrier: { column_letter: value } } }
+    market: Market Index Row data (FBX/SCFI/WCI), unioned across active
+            sources. Empty when no source contributed it (replay / no key).
+    """
+    cells: dict
+    market: dict = field(default_factory=dict)
+
+
 @runtime_checkable
 class FreightSource(Protocol):
     """Contract for a freight data source. See module docstring for lifecycle."""
