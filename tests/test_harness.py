@@ -42,17 +42,23 @@ def test_replay_does_no_network(monkeypatch):
     monkeypatch.setattr(requests, "get", _boom)
     monkeypatch.setattr(requests.Session, "get", _boom)
 
-    out = collect(ROUTES, replay=True)
-    assert set(out.keys()) == {f"{r['pol_code']}->{r['pod_code']}" for r in ROUTES}
+    result = collect(ROUTES, replay=True)
+    assert set(result.cells.keys()) == {f"{r['pol_code']}->{r['pod_code']}" for r in ROUTES}
 
 
 def test_stub_contributes_no_cells():
     """dd_scraper is a stub -> its cols (X-AC) must be absent from every cell map."""
     stub_cols = {"X", "Y", "Z", "AA", "AB", "AC"}
-    out = collect(ROUTES, replay=True)
-    for carriers in out.values():
+    result = collect(ROUTES, replay=True)
+    for carriers in result.cells.values():
         for cells in carriers.values():
             assert not (stub_cols & cells.keys()), "stub source leaked cells"
+
+
+def test_replay_market_is_empty():
+    """Replay yields no run-level Market Index Row data (FreightPulse has no cache)."""
+    result = collect(ROUTES, replay=True)
+    assert result.market == {}
 
 
 def test_freightpulse_status_reflects_key(monkeypatch):

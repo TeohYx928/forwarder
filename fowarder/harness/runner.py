@@ -1,22 +1,24 @@
 """
-Harness runner — drive all active sources, return a nested cell map.
+Harness runner — drive all active sources, return a RunResult.
 
-    collect(routes, replay=False, force=False)
-      -> { route_key: { carrier: { column_letter: value } } }
+    collect(routes, replay=False, force=False) -> RunResult
+      .cells  = { route_key: { carrier: { column_letter: value } } }
+      .market = run-level Market Index Row data (FBX/SCFI/WCI)
 
 Lifecycle per run:
   1. status check  -- skip STUB / ERROR sources (logged, not silent)
   2. prefetch      -- one global fetch per active source (FreightPulse)
   3. per route     -- fetch_route once, then cells() per carrier
   4. merge         -- union column maps across sources into one dict per carrier
+  5. market        -- union each source's `indices` dict into RunResult.market
 
-excel_gen / json_gen consume the returned map directly; they no longer need
-any source-specific import.
+excel_gen / json_gen consume RunResult directly; they no longer need any
+source-specific import.
 """
 
 from __future__ import annotations
 
-from fowarder.harness.base import RouteCtx, SourceStatus
+from fowarder.harness.base import RouteCtx, RunResult, SourceStatus
 from fowarder.harness.registry import SOURCES
 
 
@@ -43,7 +45,7 @@ def _route_ctxs(routes):
     return out
 
 
-def collect(routes, replay: bool = False, force: bool = False) -> dict:
+def collect(routes, replay: bool = False, force: bool = False) -> RunResult:
     """Run all active sources over `routes`. See module docstring for shape."""
     mode = "REPLAY (no network)" if replay else ("FORCE REFRESH" if force else "cache where possible")
     print(f"[harness] collect: {len(routes)} routes | mode={mode}")
@@ -58,7 +60,7 @@ def collect(routes, replay: bool = False, force: bool = False) -> dict:
         src.prefetch()
 
     # 3 + 4. per route -> per carrier -> merged cells
-    result: dict[str, dict[str, dict[str, str]]] = {}
+    cells_map: dict[str, dict[str, dict[str, str]]] = {}
     for ctx in _route_ctxs(routes):
         blobs = {src.name: src.fetch_route(ctx) for src in sources}
         per_carrier: dict[str, dict[str, str]] = {}
@@ -67,31 +69,26 @@ def collect(routes, replay: bool = False, force: bool = False) -> dict:
             for src in sources:
                 cells.update(src.cells(ctx, carrier, blobs[src.name]))
             per_carrier[carrier] = cells
-        result[ctx.key] = per_carrier
+        cells_map[ctx.key] = per_carrier
 
-    return result
+    # 5. run-level market data (Market Index Row) — union over active sources.
+    # Any source may expose an `indices` dict; unioned post-prefetch. Empty
+    # when none contributed (e.g. FreightPulse skipped in replay / no key).
+    market: dict = {}
+    for src in sources:
+        market.update(getattr(src, "indices", {}) or {})
 
-
-def market_indices() -> dict:
-    """Row 1 market banner data (FBX/SCFI/WCI). Valid after collect() has run.
-
-    Run-level, not a per-cell value, so it lives outside the cell map.
-    Returns {} if FreightPulse was skipped (replay / no key).
-    """
-    for src in SOURCES:
-        if getattr(src, "name", "") == "freightpulse":
-            return getattr(src, "indices", {}) or {}
-    return {}
+    return RunResult(cells=cells_map, market=market)
 
 
 def demo():
     """Smoke run against config ROUTES in replay mode (no quota burn)."""
     from fowarder.config import ROUTES
-    out = collect(ROUTES, replay=True)
-    for route_key, carriers in out.items():
+    result = collect(ROUTES, replay=True)
+    for route_key, carriers in result.cells.items():
         filled = sum(1 for c in carriers.values() if c)
         print(f"  {route_key}: {len(carriers)} carriers, {filled} with cells")
-    return out
+    return result
 
 
 if __name__ == "__main__":

@@ -8,7 +8,22 @@ from openpyxl.styles import Font, PatternFill, Alignment
 from openpyxl.utils import get_column_letter
 
 from fowarder.config import COLUMNS, ROUTES
-from fowarder.freightpulse.client import build_fp_index_note  # Row 1 banner formatter
+
+
+def _market_banner(market, generated_at):
+    """Row 1 Market Index Row banner string from the run-level market dict."""
+    if not market:
+        return f"Freight Summary (multi-platform) -- generated {generated_at}"
+    fbx = market.get("fbx_global", "N/A")
+    fbx_chg = market.get("fbx_change_week", 0)
+    scfi = market.get("scfi", "N/A")
+    wci = market.get("wci", "N/A")
+    sign = "+" if fbx_chg >= 0 else ""
+    return (
+        f"FreightPulse Market Indices ({generated_at})  |  "
+        f"FBX Global: {fbx} (week: {sign}{fbx_chg}%)  |  "
+        f"SCFI: {scfi}  |  WCI: {wci}"
+    )
 
 # ---------------------------------------------------------------------------
 # STYLES
@@ -101,7 +116,7 @@ def generate_excel(cellmap, indices, output_path):
         row_idx += 1  # blank separator
 
     ws.insert_rows(1)
-    note_cell = ws.cell(row=1, column=1, value=build_fp_index_note(indices, generated_at))
+    note_cell = ws.cell(row=1, column=1, value=_market_banner(indices, generated_at))
     note_cell.font      = FONT_INDEX
     note_cell.fill      = FILL_INDEX
     note_cell.alignment = Alignment(horizontal="left", vertical="center")

@@ -11,6 +11,8 @@ Auth: X-API-Key header (FP_API_KEY env var).
 No cache — called live every run.
 """
 
+from dataclasses import dataclass, field
+
 import requests
 
 from fowarder.config import (
@@ -18,6 +20,15 @@ from fowarder.config import (
     RELEVANT_DISRUPTION_REGIONS,
     CARRIER_TO_FP_CODE,
 )
+
+
+@dataclass(frozen=True)
+class FpData:
+    """One run's FreightPulse fetch. Named so callers don't unpack by position."""
+    congestion: dict = field(default_factory=dict)      # {port_code: port}
+    carriers_perf: dict = field(default_factory=dict)   # {carrier_code: perf}
+    disruptions: list = field(default_factory=list)     # [alert, ...]
+    indices: dict = field(default_factory=dict)         # Market Index Row (FBX/SCFI/WCI)
 
 _fp_session = requests.Session()
 _fp_session.headers.update({"X-API-Key": FP_API_KEY})
@@ -43,7 +54,7 @@ def fp_fetch(endpoint, params=None):
 
 
 def fetch_fp_all():
-    """Fetch all FreightPulse data. Returns (congestion, carriers_perf, disruptions, indices)."""
+    """Fetch all FreightPulse data for one run. Returns an FpData."""
     print("FreightPulse: fetching...")
 
     print("  -> /api/v1/port-congestion")
@@ -68,7 +79,8 @@ def fetch_fp_all():
         f"  [ok] {len(congestion)} ports | {len(carriers_perf)} carriers | "
         f"{len(disruptions)} disruptions | indices: {bool(indices)}"
     )
-    return congestion, carriers_perf, disruptions, indices
+    return FpData(congestion=congestion, carriers_perf=carriers_perf,
+                  disruptions=disruptions, indices=indices)
 
 
 def build_fp_remarks(pol_code, pod_code, disruptions, congestion):
@@ -108,20 +120,4 @@ def build_fp_ttap_comment(carrier_name, carriers_perf):
         f"reliability {perf['reliability_score']}/100, "
         f"avg delay {perf['avg_transit_delay_hours']}h, "
         f"customer rating {perf['customer_rating']}/5"
-    )
-
-
-def build_fp_index_note(indices, generated_at):
-    """Row 1 market index banner."""
-    if not indices:
-        return f"Freight Summary (multi-platform) -- generated {generated_at}"
-    fbx = indices.get("fbx_global", "N/A")
-    fbx_chg = indices.get("fbx_change_week", 0)
-    scfi = indices.get("scfi", "N/A")
-    wci = indices.get("wci", "N/A")
-    sign = "+" if fbx_chg >= 0 else ""
-    return (
-        f"FreightPulse Market Indices ({generated_at})  |  "
-        f"FBX Global: {fbx} (week: {sign}{fbx_chg}%)  |  "
-        f"SCFI: {scfi}  |  WCI: {wci}"
     )
