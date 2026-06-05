@@ -102,7 +102,7 @@ test column mapping + output generation without burning the 3-searches/month quo
 | `xeneta/` | Stub — API approval pending | Rate benchmarks |
 | `cargorates/` | Stub — API approval pending | Unknown coverage |
 
-Each stub has a `client.py` documenting the platform, target columns, and blocking reason. See `docs/platform_coverage_0602.md` for full coverage matrix (previous snapshot: `docs/platform_coverage_0529.md`).
+Each stub has a `client.py` documenting the platform, target columns, and blocking reason. See `docs/platform_coverage_0603.md` for full coverage matrix (previous snapshot: `docs/platform_coverage_0602.md`).
 
 ### Data flow per carrier row
 
