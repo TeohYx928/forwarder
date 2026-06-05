@@ -136,6 +136,68 @@ def _save_cache(key, data):
 
 
 # ---------------------------------------------------------------------------
+# CACHE MANAGEMENT (used by main.py --cache-status / --clear-cache)
+# ---------------------------------------------------------------------------
+
+# TTL by filename prefix (hours) — must match the values passed to _load_cache
+_TTL_BY_PREFIX = (
+    ("sched_",     720),    # schedule per route (30 days) — costs 1 search/route
+    ("port_uuid_", 2160),   # port name -> UUID (90 days)
+)
+
+
+def _ttl_for(filename):
+    for prefix, ttl in _TTL_BY_PREFIX:
+        if filename.startswith(prefix):
+            return ttl
+    return None
+
+
+def cache_status():
+    """Return list of dicts describing every cache file: name, kind, age_h, ttl_h, fresh."""
+    import glob
+    rows = []
+    for path in sorted(glob.glob(os.path.join(_CACHE_DIR, "*.json"))):
+        name = os.path.basename(path)
+        ttl = _ttl_for(name)
+        age_h = None
+        fresh = None
+        try:
+            with open(path, encoding="utf-8") as f:
+                saved = datetime.fromisoformat(json.load(f)["saved_at"])
+            age_h = (datetime.now() - saved).total_seconds() / 3600
+            if ttl is not None:
+                fresh = age_h < ttl
+        except Exception:
+            pass  # unreadable/corrupt -> age_h stays None
+        kind = "schedule" if name.startswith("sched_") else (
+            "port_uuid" if name.startswith("port_uuid_") else "other")
+        rows.append({"name": name, "kind": kind, "age_h": age_h, "ttl_h": ttl, "fresh": fresh})
+    return rows
+
+
+def clear_cache(which="schedules"):
+    """Delete cache files. which: 'schedules' | 'ports' | 'all'. Returns count deleted."""
+    import glob
+    patterns = {
+        "schedules": ["sched_*.json"],
+        "ports":     ["port_uuid_*.json"],
+        "all":       ["*.json"],
+    }.get(which)
+    if patterns is None:
+        raise ValueError(f"clear_cache: unknown target {which!r}")
+    deleted = 0
+    for pat in patterns:
+        for path in glob.glob(os.path.join(_CACHE_DIR, pat)):
+            try:
+                os.remove(path)
+                deleted += 1
+            except OSError as e:
+                print(f"  [cache] could not delete {os.path.basename(path)}: {e}")
+    return deleted
+
+
+# ---------------------------------------------------------------------------
 # PORT UUID LOOKUP
 # ---------------------------------------------------------------------------
 

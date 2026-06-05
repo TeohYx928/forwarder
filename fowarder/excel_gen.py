@@ -8,10 +8,7 @@ from openpyxl.styles import Font, PatternFill, Alignment
 from openpyxl.utils import get_column_letter
 
 from fowarder.config import COLUMNS, ROUTES
-from fowarder.freightpulse.client import (
-    build_fp_remarks, build_fp_ttap_comment, build_fp_index_note,
-)
-from fowarder.gocomet.client import get_schedule_for_carrier
+from fowarder.freightpulse.client import build_fp_index_note  # Row 1 banner formatter
 
 # ---------------------------------------------------------------------------
 # STYLES
@@ -44,11 +41,8 @@ COLUMN_WIDTHS = {
 # MAIN GENERATOR
 # ---------------------------------------------------------------------------
 
-def generate_excel(
-    congestion, carriers_perf, disruptions, indices,
-    scraped_schedules,
-    output_path,
-):
+def generate_excel(cellmap, indices, output_path):
+    """cellmap: {route_key: {carrier: {column_letter: value}}} from harness.collect()."""
     generated_at = datetime.now().strftime("%Y-%m-%d %H:%M")
 
     wb = Workbook()
@@ -67,14 +61,13 @@ def generate_excel(
         pol_name      = route["pol_name"]
         pod_name      = route["pod_name"]
         route_key     = f"{pol_code}->{pod_code}"
-        scraped_sched = scraped_schedules.get(route_key, {})
-        fp_remarks    = build_fp_remarks(pol_code, pod_code, disruptions, congestion)
+        carrier_cells = cellmap.get(route_key, {})
 
         for i, carrier in enumerate(route["carriers"]):
             is_first = (i == 0)
             fill = FILL_ROUTE if is_first else (FILL_ALT if row_idx % 2 == 0 else FILL_NONE)
 
-            sched = get_schedule_for_carrier(scraped_sched, carrier)
+            c = carrier_cells.get(carrier, {})   # {column_letter: value}
 
             row_data = [
                 pol_name if is_first else "",   # A
@@ -83,18 +76,18 @@ def generate_excel(
                 pol_name, pod_name,              # G H
                 carrier, "",                     # I J
                 "", "", "", "", "",              # K L M N O
-                sched.get("transit_days", ""),   # P
-                sched.get("frequency", ""),      # Q
-                sched.get("transshipment", ""),  # R
-                sched.get("vessel", ""),         # S
-                sched.get("cy_cutoff_day", ""),  # T
-                sched.get("etd_day", ""),        # U
+                c.get("P", ""),                  # P  transit days
+                c.get("Q", ""),                  # Q  frequency
+                c.get("R", ""),                  # R  transshipment
+                c.get("S", ""),                  # S  vessel
+                c.get("T", ""),                  # T  CY cutoff
+                c.get("U", ""),                  # U  ETD day
                 0,                               # V (always 0)
-                sched.get("eta_day", ""),        # W
-                "", "", "",                      # X Y Z  (D&D POL — pending live API)
-                "", "", "",                      # AA AB AC (D&D POD — pending live API)
-                fp_remarks if is_first else "",  # AD
-                build_fp_ttap_comment(carrier, carriers_perf),  # AE
+                c.get("W", ""),                  # W  ETA day
+                c.get("X", ""), c.get("Y", ""), c.get("Z", ""),     # X Y Z  D&D POL
+                c.get("AA", ""), c.get("AB", ""), c.get("AC", ""),  # AA AB AC  D&D POD
+                (c.get("AD", "") if is_first else ""),  # AD  remarks (route-level, first row only)
+                c.get("AE", ""),                 # AE  TTAP comment
                 "", "",                          # AF AG
             ]
 
